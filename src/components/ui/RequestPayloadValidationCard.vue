@@ -65,15 +65,15 @@ import { computed } from 'vue'
 import GlassCard from './GlassCard.vue'
 import VChart from 'vue-echarts'
 
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { BarChart } from 'echarts/charts'
+import { use } from 'echarts/core.js'
+import { CanvasRenderer } from 'echarts/renderers.js'
+import { BarChart } from 'echarts/charts.js'
 import {
   TitleComponent,
   TooltipComponent,
   GridComponent,
   LegendComponent
-} from 'echarts/components'
+} from 'echarts/components.js'
 
 use([CanvasRenderer, BarChart, TitleComponent, TooltipComponent, GridComponent, LegendComponent])
 

@@ -166,18 +166,18 @@ import StatusCodeChartCard from '../components/ui/StatusCodeChartCard.vue'
 import ContractDriftCard from '../components/ui/ContractDriftCard.vue'
 import RequestPayloadValidationCard from '../components/ui/RequestPayloadValidationCard.vue'
 import ResponsePayloadValidationCard from '../components/ui/ResponsePayloadValidationCard.vue'
-import { useSocketStore } from '../store/socketStore'
+import { useSocketStore } from '../store/socketStore.js'
 import VChart from 'vue-echarts'
 
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { BarChart, PieChart } from 'echarts/charts'
+import { use } from 'echarts/core.js'
+import { CanvasRenderer } from 'echarts/renderers.js'
+import { BarChart, PieChart } from 'echarts/charts.js'
 import {
   TitleComponent,
   TooltipComponent,
   GridComponent,
   LegendComponent
-} from 'echarts/components'
+} from 'echarts/components.js'
 
 use([CanvasRenderer, BarChart, PieChart, TitleComponent, TooltipComponent, GridComponent, LegendComponent])
 

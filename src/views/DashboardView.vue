@@ -208,16 +208,16 @@ import GlassCard from '../components/ui/GlassCard.vue'
 import SwaggerModal from '../components/ui/SwaggerModal.vue'
 import OperationRequestsCard from '../components/ui/OperationRequestsCard.vue'
 import FuzzCaseModal from '../components/ui/fuzz/FuzzCaseModal.vue'
-import { useFuzzerStore } from '../store/fuzzerStore'
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { LineChart } from 'echarts/charts'
+import { useFuzzerStore } from '../store/fuzzerStore.js'
+import { use } from 'echarts/core.js'
+import { CanvasRenderer } from 'echarts/renderers.js'
+import { LineChart } from 'echarts/charts.js'
 import {
   TitleComponent,
   TooltipComponent,
   GridComponent,
   LegendComponent
-} from 'echarts/components'
+} from 'echarts/components.js'
 
 use([
   CanvasRenderer,

@@ -321,7 +321,7 @@ import {
   AlertCircle
 } from 'lucide-vue-next'
 import GlassCard from './GlassCard.vue'
-import { useFuzzerStore } from '../../store/fuzzerStore'
+import { useFuzzerStore } from '../../store/fuzzerStore.js'
 
 const props = defineProps({
   fuzzerId: {

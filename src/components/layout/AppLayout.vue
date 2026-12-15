@@ -26,7 +26,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from './Sidebar.vue'
-import { useSocketStore } from '../../store/socketStore'
+import { useSocketStore } from '../../store/socketStore.js'
 
 const route = useRoute()
 const socketStore = useSocketStore()

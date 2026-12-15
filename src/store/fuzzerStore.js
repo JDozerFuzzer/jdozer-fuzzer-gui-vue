@@ -3,9 +3,12 @@ import { defineStore } from 'pinia'
 export const useFuzzerStore = defineStore('fuzzer', {
   state: () => ({
     fuzzers: [],
+    fuzzProfiles: [],
     selectedFuzzerId: null,
     loading: false,
+    loadingFuzzProfiles: false,
     error: null,
+    fuzzProfilesError: null,
     stats: {
       totalOperations: 0,
       totalVulnerabilities: 0
@@ -40,9 +43,52 @@ export const useFuzzerStore = defineStore('fuzzer', {
       this.selectedFuzzerId = id;
     },
 
+    async fetchFuzzProfiles() {
+      this.loadingFuzzProfiles = true;
+      this.fuzzProfilesError = null;
+      try {
+        const response = await fetch('http://localhost:3000/jdozerfuzzer-lookup-data/fuzz-profiles');
+        if (!response.ok) {
+          let errMsg = 'Error al obtener el catálogo de perfiles de fuzzing';
+          try {
+            const errData = await response.json();
+            if (errData?.message) errMsg = errData.message;
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
+
+        const data = await response.json();
+        const profiles = Object.entries(data || {})
+          .map(([key, rawVal]) => {
+            const ordinal = typeof rawVal === 'object' && rawVal !== null
+              ? Number(rawVal.value)
+              : Number(rawVal);
+            return {
+              key,
+              ordinal,
+              value: String(ordinal)
+            };
+          })
+          .filter(item => !Number.isNaN(item.ordinal))
+          .sort((a, b) => a.ordinal - b.ordinal);
+
+        this.fuzzProfiles = profiles;
+        return profiles;
+      } catch (err) {
+        this.fuzzProfilesError = err.message || 'Error al cargar perfiles de fuzzing';
+        console.error('Error fetching fuzz profiles:', err);
+        throw err;
+      } finally {
+        this.loadingFuzzProfiles = false;
+      }
+    },
+
     async createFuzzer(fuzzerData) {
       const formData = new FormData();
       formData.append('contract', fuzzerData.file);
+      if (fuzzerData.fuzzProfile !== undefined && fuzzerData.fuzzProfile !== null && fuzzerData.fuzzProfile !== '') {
+        formData.append('fuzzProfile', String(fuzzerData.fuzzProfile));
+      }
 
       try {
         const response = await fetch('http://localhost:3000/jdozerfuzzer/fuzzer', {

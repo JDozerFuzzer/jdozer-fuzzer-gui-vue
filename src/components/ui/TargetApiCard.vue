@@ -135,7 +135,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import GlassCard from './GlassCard.vue'
-import { useSocketStore } from '../../store/socketStore'
+import { useSocketStore } from '../../store/socketStore.js'
 import {
   Globe,
   Server,

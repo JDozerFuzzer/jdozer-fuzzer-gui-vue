@@ -6,6 +6,53 @@
           <form @submit.prevent="submitForm" class="fuzzer-form">
             
             <div class="form-group">
+              <label for="fuzz-profile">Perfil de Fuzzing (FuzzProfile)</label>
+              <div class="select-with-action">
+                <select
+                  id="fuzz-profile"
+                  v-model="formData.fuzzProfile"
+                  required
+                  class="glass-select"
+                  :disabled="fuzzerStore.loadingFuzzProfiles || profileOptions.length === 0"
+                >
+                  <option v-if="fuzzerStore.loadingFuzzProfiles" value="" disabled>
+                    Cargando perfiles de fuzzing...
+                  </option>
+                  <option v-else-if="profileOptions.length === 0" value="" disabled>
+                    No hay perfiles disponibles
+                  </option>
+                  <option v-else value="" disabled>
+                    Selecciona un perfil de intensidad...
+                  </option>
+                  <option
+                    v-for="profile in profileOptions"
+                    :key="profile.key"
+                    :value="profile.value"
+                  >
+                    {{ formatProfileLabel(profile) }}
+                  </option>
+                </select>
+
+                <button
+                  type="button"
+                  class="btn-refresh-profiles"
+                  @click="loadFuzzProfiles"
+                  :disabled="fuzzerStore.loadingFuzzProfiles"
+                  title="Recargar perfiles de fuzzing"
+                >
+                  <RefreshCw :class="['icon-sm', { spinning: fuzzerStore.loadingFuzzProfiles }]" />
+                </button>
+              </div>
+
+              <span v-if="fuzzerStore.fuzzProfilesError" class="field-error">
+                {{ fuzzerStore.fuzzProfilesError }}
+              </span>
+              <span v-else class="field-hint">
+                Determina la cantidad de casos de prueba, fases de carga, peso de escenarios y duración total de la campaña.
+              </span>
+            </div>
+
+            <div class="form-group">
               <label for="contract">Contrato OpenAPI (YAML / JSON)</label>
               <div class="file-upload-wrapper" :class="{ 'has-file': formData.file }">
                 <input 
@@ -29,7 +76,11 @@
             </div>
 
             <div class="form-actions">
-              <button type="submit" class="btn-primary" :disabled="isSubmitting">
+              <button
+                type="submit"
+                class="btn-primary"
+                :disabled="isSubmitting || !formData.file || !formData.fuzzProfile"
+              >
                 <span v-if="isSubmitting" class="spinner"></span>
                 <span v-else>
                   <Play class="icon-sm" />
@@ -45,25 +96,65 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { UploadCloud, Play } from 'lucide-vue-next'
+import { UploadCloud, Play, RefreshCw } from 'lucide-vue-next'
 import AppLayout from '../components/layout/AppLayout.vue'
 import GlassCard from '../components/ui/GlassCard.vue'
-import { useFuzzerStore } from '../store/fuzzerStore'
-import { useSocketStore } from '../store/socketStore'
+import { useFuzzerStore } from '../store/fuzzerStore.js'
+import { useSocketStore } from '../store/socketStore.js'
+
+const PROFILE_DESCRIPTIONS = {
+  QUICK: 'Intensidad baja (perfil rápido)',
+  STANDARD: 'Intensidad media (perfil estándar)',
+  INTENSIVE: 'Intensidad alta (perfil intensivo)'
+}
 
 const fuzzerStore = useFuzzerStore()
 const socketStore = useSocketStore()
 const router = useRouter()
 
 const formData = ref({
-  file: null
+  file: null,
+  fuzzProfile: ''
 })
 
 const isSubmitting = ref(false)
 const submitMessage = ref('')
 const submitStatus = ref('') // 'success' or 'error'
+
+const profileOptions = computed(() => fuzzerStore.fuzzProfiles)
+
+const formatProfileLabel = (profile) => {
+  const desc = PROFILE_DESCRIPTIONS[profile.key]
+  return desc ? `${profile.key} — ${desc}` : `${profile.key} (${profile.ordinal})`
+}
+
+const selectDefaultProfile = (profiles) => {
+  if (!profiles || profiles.length === 0) return
+  if (formData.value.fuzzProfile && profiles.some(p => p.value === formData.value.fuzzProfile)) {
+    return
+  }
+  const standardProfile = profiles.find(p => p.key === 'STANDARD')
+  formData.value.fuzzProfile = (standardProfile || profiles[0]).value
+}
+
+const loadFuzzProfiles = async () => {
+  try {
+    const profiles = await fuzzerStore.fetchFuzzProfiles()
+    selectDefaultProfile(profiles)
+  } catch {
+    // Error handled in store state (fuzzProfilesError)
+  }
+}
+
+onMounted(() => {
+  if (fuzzerStore.fuzzProfiles.length > 0) {
+    selectDefaultProfile(fuzzerStore.fuzzProfiles)
+  } else {
+    loadFuzzProfiles()
+  }
+})
 
 const handleFileUpload = (event) => {
   const file = event.target.files[0]
@@ -73,13 +164,20 @@ const handleFileUpload = (event) => {
 }
 
 const submitForm = async () => {
+  if (!formData.value.file || !formData.value.fuzzProfile) {
+    submitStatus.value = 'error'
+    submitMessage.value = 'Debes seleccionar un perfil de fuzzing y un contrato OpenAPI.'
+    return
+  }
+
   isSubmitting.value = true
   submitMessage.value = ''
   
   try {
     socketStore.clearMetrics()
     const result = await fuzzerStore.createFuzzer({
-      file: formData.value.file
+      file: formData.value.file,
+      fuzzProfile: formData.value.fuzzProfile
     })
     
     submitStatus.value = 'success'
@@ -87,6 +185,8 @@ const submitForm = async () => {
     
     // Reset form
     formData.value.file = null
+    formData.value.fuzzProfile = ''
+    selectDefaultProfile(profileOptions.value)
     document.getElementById('contract').value = ''
     
     // Redirigir al monitor inmediatamente para ver los eventos en vivo
@@ -144,6 +244,78 @@ const submitForm = async () => {
   outline: none;
   border-color: var(--accent-secondary);
   box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
+}
+
+.select-with-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.glass-select {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 15px;
+  outline: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.glass-select option {
+  background: #1c1c28;
+  color: #f0f0f5;
+}
+
+.glass-select:focus {
+  border-color: var(--accent-secondary);
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
+}
+
+.glass-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-refresh-profiles {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.btn-refresh-profiles:hover:not(:disabled) {
+  border-color: var(--accent-secondary);
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.btn-refresh-profiles:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.field-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.field-error {
+  font-size: 12px;
+  color: var(--accent-danger);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
 }
 
 /* File Upload Styles */
